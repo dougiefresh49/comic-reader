@@ -1,4 +1,3 @@
-// copied from fleet scripts/ @ 1b11db7
 /**
  * spine-claim: the structured claim marker (room-of-devs #83, follow-up
  * to #75; fleet #79 made it the fleet default).
@@ -69,14 +68,10 @@ export function trustedLogins(cwd?: string): Set<string> {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const r = spawnSync(
-    "gh",
-    ["repo", "view", "--json", "owner", "--jq", ".owner.login"],
-    {
-      cwd,
-      encoding: "utf-8",
-    },
-  );
+  const r = spawnSync("gh", ["repo", "view", "--json", "owner", "--jq", ".owner.login"], {
+    cwd,
+    encoding: "utf-8",
+  });
   const owner = r.status === 0 ? r.stdout.trim() : "";
   return new Set([owner, ...bots].filter(Boolean));
 }

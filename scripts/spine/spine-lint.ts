@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// copied from fleet scripts/ @ 1b11db7
 /**
  * spine-lint: the one-`state/*`-per-issue invariant (room-of-devs #75;
  * fleet #79 made it the fleet default).
@@ -35,16 +34,7 @@ type Issue = {
 
 const r = spawnSync(
   "gh",
-  [
-    "issue",
-    "list",
-    "--state",
-    "open",
-    "--limit",
-    "1000",
-    "--json",
-    "number,title,labels,comments",
-  ],
+  ["issue", "list", "--state", "open", "--limit", "1000", "--json", "number,title,labels,comments"],
   { encoding: "utf-8", maxBuffer: 32 * 1024 * 1024 },
 );
 if (r.status !== 0) {
@@ -64,9 +54,7 @@ if (trusted.size === 0) {
 const known = new Set<string>(STATE_LABELS);
 const failures: string[] = [];
 for (const i of issues) {
-  const states = i.labels
-    .filter((l) => l.name.startsWith("state/"))
-    .map((l) => l.name);
+  const states = i.labels.filter((l) => l.name.startsWith("state/")).map((l) => l.name);
   const unknown = states.filter((s) => !known.has(s));
   if (states.length !== 1) {
     failures.push(
@@ -92,9 +80,7 @@ for (const i of issues) {
 }
 
 if (failures.length) {
-  console.error(
-    `[spine-lint] ${failures.length} violation(s) of the spine invariants (#75, #83):`,
-  );
+  console.error(`[spine-lint] ${failures.length} violation(s) of the spine invariants (#75, #83):`);
   for (const f of failures) console.error(`  - ${f}`);
   process.exit(1);
 }
