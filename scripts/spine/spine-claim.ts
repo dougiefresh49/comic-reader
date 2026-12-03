@@ -9,7 +9,7 @@
  * where <sid> is the thread's session id prefix: the first 8+ hex chars
  * of the transcript filename or session uuid, the worktree/branch hash
  * for a T3 Code session, or the lane's branch-name hash for a delegate
- * lane (orchestrate-backlog skill). The sid is the join key between a
+ * lane (the skill that launches it mints one). The sid is the join key between a
  * digest's IN FLIGHT list (claimed tickets) and its LIVE THREADS list
  * (transcript activity); the persona is optional decoration for the
  * owner's eyes.
