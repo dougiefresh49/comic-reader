@@ -9,7 +9,7 @@
  * where <sid> is the thread's session id prefix: the first 8+ hex chars
  * of the transcript filename or session uuid, the worktree/branch hash
  * for a T3 Code session, or the lane's branch-name hash for a delegate
- * lane (orchestrate-backlog skill). The sid is the join key between a
+ * lane (the skill that launches it mints one). The sid is the join key between a
  * digest's IN FLIGHT list (claimed tickets) and its LIVE THREADS list
  * (transcript activity); the persona is optional decoration for the
  * owner's eyes.
@@ -29,10 +29,11 @@ import { spawnSync } from "node:child_process";
 /**
  * First 8 chars must be hex (a session id prefix); dashes allowed after
  * (uuid). One line: only horizontal whitespace between the parts, so a
- * marker that wraps onto a second line is not a claim.
+ * marker that wraps onto a second line is not a claim. A colon after
+ * `doing` is accepted, since leads write it both ways (#168).
  */
 export const CLAIM_RE =
-  /^claimed by session ([0-9a-f]{8}[0-9a-f-]*)(?:[ \t]*\/[ \t]*([^,\r\n\u2028\u2029]+?))?,[ \t]*doing[ \t]+(\S.*)$/im;
+  /^claimed by session ([0-9a-f]{8}[0-9a-f-]*)(?:[ \t]*\/[ \t]*([^,\r\n\u2028\u2029]+?))?,[ \t]*doing:?[ \t]+(\S.*)$/im;
 
 /** The full state/* vocabulary; exactly one per open issue (spine-lint). */
 export const STATE_LABELS = [

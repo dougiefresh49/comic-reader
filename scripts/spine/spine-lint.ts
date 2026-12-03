@@ -7,7 +7,7 @@
  * `state/working` issue has a structured claim comment from a trusted
  * login (#83): claim-at-start writes `claimed by session <sid>, doing
  * <what>` before the first edit. Anything that reads the spine (a tap-in
- * digest, a wave report) trusts the labels and the claim, so a mislabelled
+ * digest, an autopilot sweep) trusts the labels and the claim, so a mislabelled
  * ticket or a spoofable claim is an accuracy bug, not tidiness.
  *
  * Run from the repo to lint (gh infers the repo from the cwd), or point
