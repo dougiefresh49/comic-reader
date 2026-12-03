@@ -6,7 +6,7 @@
      rules/model-roster.md loads in every session through ~/.claude/rules,
      and this file holds only this repo's overrides. Run the sync-corefiles
      skill to re-apply the shared sections.
-     Instantiated from fleet corefiles @ 32a11a6, 2026-12-03 -->
+     Instantiated from fleet corefiles @ fdfa6ad, 2026-12-03 -->
 
 @AGENTS.md
 

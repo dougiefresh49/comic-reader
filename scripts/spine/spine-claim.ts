@@ -29,10 +29,11 @@ import { spawnSync } from "node:child_process";
 /**
  * First 8 chars must be hex (a session id prefix); dashes allowed after
  * (uuid). One line: only horizontal whitespace between the parts, so a
- * marker that wraps onto a second line is not a claim.
+ * marker that wraps onto a second line is not a claim. A colon after
+ * `doing` is accepted, since leads write it both ways (#168).
  */
 export const CLAIM_RE =
-  /^claimed by session ([0-9a-f]{8}[0-9a-f-]*)(?:[ \t]*\/[ \t]*([^,\r\n\u2028\u2029]+?))?,[ \t]*doing[ \t]+(\S.*)$/im;
+  /^claimed by session ([0-9a-f]{8}[0-9a-f-]*)(?:[ \t]*\/[ \t]*([^,\r\n\u2028\u2029]+?))?,[ \t]*doing:?[ \t]+(\S.*)$/im;
 
 /** The full state/* vocabulary; exactly one per open issue (spine-lint). */
 export const STATE_LABELS = [

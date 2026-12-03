@@ -14,7 +14,7 @@
      citation AND a BAD/GOOD pair from a real moment; repo conventions and
      config are welcome, but label them as such. No speculative rules
      dressed as earned ones.
-     Instantiated from fleet corefiles @ 32a11a6, 2026-12-03 -->
+     Instantiated from fleet corefiles @ fdfa6ad, 2026-12-03 -->
 
 # Comic Reader
 
