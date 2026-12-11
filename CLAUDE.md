@@ -6,7 +6,7 @@
      rules/model-roster.md loads in every session through ~/.claude/rules,
      and this file holds only this repo's overrides. Run the sync-corefiles
      skill to re-apply the shared sections.
-     Instantiated from fleet corefiles @ 439fa15, 2026-12-06 -->
+     Instantiated from fleet corefiles @ a1a594a, 2026-12-11 -->
 
 @AGENTS.md
 
@@ -84,10 +84,10 @@ behind it is fleet `docs/decisions.md` row 9.
   the same worktree isolation when it writes code.
 - opus-5.5: the Agent tool with `model: 'opus'` and
   `isolation: 'worktree'`.
-- composer/grok: `agent --worktree -p --force "prompt"`; non-`-fast`
-  variants only. codex: `codex exec` / `codex review`. The local codex
-  config pins the default model (tier slugs drift; check it), pass
-  `-c model_reasoning_effort="high"` for deep work; background long runs.
+- composer/grok: launch through the `cursor-agent` skill, which owns
+  the command line; never a bare `agent`. codex: the `codex-review`
+  skill for review, `codex-computer-use` for computer use. The skills
+  are the one home for CLI flags, so a CLI change touches only them.
 - **Two-deadline rule on any external wait** (field-test E3): arm an ack
   timeout and a completion timeout the moment the wait starts; silence is
   not success. Numbers, fallback, and BAD/GOOD live in the `babysit-pr`
