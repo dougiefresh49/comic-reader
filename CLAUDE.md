@@ -6,7 +6,7 @@
      rules/model-roster.md loads in every session through ~/.claude/rules,
      and this file holds only this repo's overrides. Run the sync-corefiles
      skill to re-apply the shared sections.
-     Instantiated from fleet corefiles @ a1a594a, 2026-12-11 -->
+     Instantiated from fleet corefiles @ 69bc984, 2026-12-15 -->
 
 @AGENTS.md
 
@@ -80,7 +80,7 @@ behind it is fleet `docs/decisions.md` row 9.
   touch** (mechanical lanes only; any other builder gets the issues in
   progress beside it and nothing off limits) → what it needs to verify its own work (config: Theo, https://youtu.be/DkNUoPbqdQ4 06:04-07:03) → gates → commit-but-don't-push.
 - Check CLI availability before delegating (`command -v agent`,
-  `command -v codex`); fall back to a Claude subagent if missing, with
+  `command -v codex`, `command -v agy`); fall back to a Claude subagent if missing, with
   the same worktree isolation when it writes code.
 - opus-5.5: the Agent tool with `model: 'opus'` and
   `isolation: 'worktree'`.
@@ -101,7 +101,7 @@ behind it is fleet `docs/decisions.md` row 9.
   against tight specs; verifiers under-verify unless forced to produce
   artifacts. Keep the verifier separate from the builder for anything
   user-visible.
-- Recon goes to the `scout` agent, one independent review goes to the `reviewer` agent (both fleet `agents/`, installed machine-level), and a multi-model panel goes to the `interrogate` skill.
+- A fact outside the working tree (docs, a vendor API, pricing) goes to the `scout` agent, which has no shell or grep. Recon inside a codebase or corpus goes to an opus-5.5 subagent when the read is big enough to keep out of your context. One independent review goes to the `reviewer` agent (scout and reviewer both live in fleet `agents/`, installed machine-level), and a multi-model panel goes to the `interrogate` skill.
 
 ## Repo-specific orchestration
 
