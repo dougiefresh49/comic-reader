@@ -6,7 +6,7 @@
      rules/model-roster.md loads in every session through ~/.claude/rules,
      and this file holds only this repo's overrides. Run the sync-corefiles
      skill to re-apply the shared sections.
-     Instantiated from fleet corefiles @ 69bc984, 2026-12-15 -->
+     Instantiated from fleet corefiles @ db3c9b0, 2026-12-28 -->
 
 @AGENTS.md
 
@@ -82,9 +82,9 @@ behind it is fleet `docs/decisions.md` row 9.
 - Check CLI availability before delegating (`command -v agent`,
   `command -v codex`, `command -v agy`); fall back to a Claude subagent if missing, with
   the same worktree isolation when it writes code.
-- opus-5.5: the Agent tool with `model: 'opus'` and
+- opus-5.6: the Agent tool with `model: 'opus'` and
   `isolation: 'worktree'`.
-- composer/grok: launch through the `cursor-agent` skill, which owns
+- grok: launch through the `cursor-agent` skill, which owns
   the command line; never a bare `agent`. codex: the `codex-review`
   skill for review, `codex-computer-use` for computer use. The skills
   are the one home for CLI flags, so a CLI change touches only them.
@@ -101,7 +101,7 @@ behind it is fleet `docs/decisions.md` row 9.
   against tight specs; verifiers under-verify unless forced to produce
   artifacts. Keep the verifier separate from the builder for anything
   user-visible.
-- A fact outside the working tree (docs, a vendor API, pricing) goes to the `scout` agent, which has no shell or grep. Recon inside a codebase or corpus goes to an opus-5.5 subagent when the read is big enough to keep out of your context. One independent review goes to the `reviewer` agent (scout and reviewer both live in fleet `agents/`, installed machine-level), and a multi-model panel goes to the `interrogate` skill.
+- A fact outside the working tree (docs, a vendor API, pricing) goes to the `scout` agent, which has no shell or grep. Recon inside a codebase or corpus goes to an opus-5.6 subagent when the read is big enough to keep out of your context. One independent review outside a PR's review lane goes to the `reviewer` agent (scout and reviewer both live in fleet `agents/`, installed machine-level); a PR's own review follows the roster's review lanes. A multi-model panel goes to the `interrogate` skill.
 
 ## Repo-specific orchestration
 
@@ -109,6 +109,6 @@ behind it is fleet `docs/decisions.md` row 9.
 - Cursor Cloud agents are a further lane for a browser check (row 277). The hosted environment for this repo is set up; "Cursor Cloud specific instructions" in AGENTS.md is what the agent reads there. Start one with a PR comment that tags `@cursoragent`, names the model and says where the result goes. Name grok or composer: those cost nothing extra there. It runs apart from this machine, so it does not compete with a local codex or browser-MCP round for the screen; whether two local rounds can share the screen is untested. Its browser use is untried here: if a check fails to run, use a local lane and say so in the report. The spend and prod-write rules apply to it unchanged. A comment that works as written:
   - `@cursoragent check out this PR, start the dev server, open the app in the browser, click button A, and confirm the blue square shows up. Record a video of the test and post the result as a PR comment.`
 - Every delegate brief restates four AGENTS.md rules (config): copy `.env` into the worktree, never set `SKIP_ENV_VALIDATION`, the Spend line (no Gemini, ElevenLabs or Roboflow call unless the task is that spend or the brief hands over a share of the PR's paid-check budget), and `pnpm format:write` before commit.
-- Review lanes (config): a Gemini prompt or kid-facing copy goes to the fable `reviewer` agent; pipeline and credit logic go to gpt-6.2 Sol (`codex-review`).
+- Review lanes (config): a Gemini prompt or kid-facing copy goes to the fable `reviewer` agent.
 - DB reads go through Supabase MCP as SELECTs (config). Schema changes are migration files under `supabase/migrations/`, applied by the lead under the standing approvals in AGENTS.md ("Verifying here"), never by a delegate.
 - voice-lab boundary: the rule is the "voice-lab" entry in the AGENTS.md glossary.
