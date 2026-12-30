@@ -5,8 +5,6 @@ import {
   type Part,
   ThinkingLevel,
 } from "@google/genai";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { readAliases } from "./character-aliases";
 import { ambientLlmMeta, generateContentLogged } from "./llm-usage";
 import { GEMINI_MEDIUM } from "./models";
 
@@ -117,35 +115,6 @@ If a face you cannot confidently identify:
 
 If not a face:
 {"is_face": false, "character_name": null, "confidence": 0, "reasoning": "Crop shows only a green fist, no identifiable face"}`;
-}
-
-function buildComparisonPrompt(
-  knownCharacters: string[],
-  clusterCount: number,
-): string {
-  const charList =
-    knownCharacters.length > 0
-      ? `\nKnown characters in this comic: ${knownCharacters.join(", ")}`
-      : "";
-
-  return `You are comparing comic book character faces to determine if a new face matches any existing character cluster.
-
-You will see:
-- A NEW face crop (the first image)
-- Then ${clusterCount} existing cluster exemplar(s) (subsequent images, labeled cluster_0, cluster_1, etc.)
-
-RULES:
-1. Compare the NEW face to each cluster exemplar based on: skin color/type, mask/helmet, hair, costume color, species (human vs turtle vs robot etc.)
-2. If the NEW face clearly matches one cluster, return that cluster ID and the character name if you know it.
-3. If you are NOT SURE, say so. Do NOT guess. Return matched_cluster: null.
-4. Comic art style makes characters look similar — focus on distinguishing features, not art style.
-${charList}
-
-Output JSON only (no markdown fences):
-{"matched_cluster": 0, "character_name": "Leonardo", "confidence": 0.9, "reasoning": "Blue mask, green skin, matches cluster_0"}
-
-If no match or unsure:
-{"matched_cluster": null, "character_name": null, "confidence": 0, "reasoning": "Does not clearly match any existing cluster"}`;
 }
 
 /** The exemplar references after the crops, labelled with name and confidence. */
@@ -423,133 +392,4 @@ export async function identifyPanelFaces(
   }
 
   return parsePanelReply(response.text?.trim() ?? "", faceCount);
-}
-
-export interface ClusterExemplar {
-  id: number;
-  characterName: string | null;
-  imageBase64: string;
-  imageMimeType: string;
-}
-
-export interface ClusterMatchResult {
-  matchedClusterId: number | null;
-  characterName: string | null;
-  confidence: number;
-}
-
-export async function matchFaceToClusters(
-  gemini: GoogleGenAI,
-  faceImageBase64: string,
-  faceImageMimeType: string,
-  clusters: ClusterExemplar[],
-  knownCharacters: string[],
-): Promise<ClusterMatchResult> {
-  if (clusters.length === 0) {
-    return { matchedClusterId: null, characterName: null, confidence: 0 };
-  }
-
-  const exemplars = clusters.slice(0, 4);
-  const prompt = buildComparisonPrompt(knownCharacters, exemplars.length);
-
-  const parts: Part[] = [
-    createPartFromText(prompt),
-    createPartFromText("NEW face:"),
-    createPartFromBase64(faceImageBase64, faceImageMimeType),
-  ];
-
-  for (const cluster of exemplars) {
-    parts.push(
-      createPartFromText(
-        `cluster_${cluster.id}${cluster.characterName ? ` (${cluster.characterName})` : ""}:`,
-      ),
-    );
-    parts.push(
-      createPartFromBase64(cluster.imageBase64, cluster.imageMimeType),
-    );
-  }
-
-  try {
-    const response = await generateContentLogged(
-      gemini,
-      { model: GEMINI_MEDIUM, contents: [{ role: "user", parts }] },
-      ambientLlmMeta("match-face-clusters"),
-    );
-
-    const text = response.text?.trim() ?? "";
-    const cleaned = text
-      .replace(/^```json\s*/i, "")
-      .replace(/```\s*$/, "")
-      .trim();
-    const parsed = JSON.parse(cleaned) as {
-      matched_cluster: number | null;
-      character_name: string | null;
-      confidence: number;
-    };
-
-    return {
-      matchedClusterId: parsed.matched_cluster,
-      characterName: parsed.character_name,
-      confidence: parsed.confidence,
-    };
-  } catch {
-    return { matchedClusterId: null, characterName: null, confidence: 0 };
-  }
-}
-
-function normalizeForMatch(s: string): string {
-  return s.toLowerCase().replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function fuzzyNameMatch(a: string, b: string): boolean {
-  const na = normalizeForMatch(a);
-  const nb = normalizeForMatch(b);
-  if (na === nb) return true;
-  if (na.includes(nb) || nb.includes(na)) return true;
-  const wordsA = na.split(" ");
-  const wordsB = nb.split(" ");
-  if (wordsA.length >= 2 && wordsB.length >= 2) {
-    if (
-      wordsA[0] === wordsB[0] &&
-      wordsA[wordsA.length - 1] === wordsB[wordsB.length - 1]
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export async function resolveCharacterId(
-  supabase: SupabaseClient,
-  name: string,
-): Promise<string | null> {
-  const directId = name.toLowerCase().replace(/\s+/g, "-");
-  const { data: direct } = await supabase
-    .from("characters")
-    .select("id")
-    .eq("id", directId)
-    .single();
-  if (direct) return directId;
-
-  const { data: allChars } = await supabase
-    .from("characters")
-    .select("id, display_name")
-    .limit(200);
-
-  if (allChars) {
-    const rows = allChars as { id: string; display_name: string | null }[];
-    const aliases = await readAliases(
-      supabase,
-      rows.map((r) => r.id),
-    );
-    for (const row of rows) {
-      const id = row.id;
-      if (fuzzyNameMatch(name, id)) return id;
-      if (row.display_name && fuzzyNameMatch(name, row.display_name)) return id;
-      if ((aliases.get(id) ?? []).some((a) => fuzzyNameMatch(name, a)))
-        return id;
-    }
-  }
-
-  return null;
 }
