@@ -1,4 +1,3 @@
-import fs from "fs-extra";
 import { GEMINI_HIGH } from "./models.js";
 import {
   createPartFromBase64,
@@ -6,8 +5,6 @@ import {
   type GoogleGenAI,
 } from "@google/genai";
 import type { Box2D } from "./box-math";
-import type { OCRPrediction } from "./ocr-viewer";
-import { join } from "path";
 import { buildContextPrompt } from "~/lib/gemini-prompts.js";
 
 export interface Bubble {
@@ -28,128 +25,6 @@ export interface Bubble {
   style?: { left?: string; top?: string; width?: string; height?: string };
 }
 
-export async function analyzeContext(
-  gemini: GoogleGenAI,
-  imageBuffer: Buffer,
-  ocrPredictions: OCRPrediction[],
-  pageName: string,
-  options: {
-    skipGemini?: boolean;
-    outDir: string;
-    additionalContext?: string;
-  },
-): Promise<{
-  bubbles: Bubble[];
-  skipped: Array<{ text: string; reason: string }>;
-}> {
-  // Step 3: Context analysis with Gemini
-  if (options.skipGemini) {
-    console.log(
-      `\n🤖 Analyzing context with Gemini... skipped (--skip-gemini)`,
-    );
-    console.log(
-      `\n✅ Stopping before Gemini analysis. Review OCR results in viewer file`,
-    );
-    return { bubbles: [], skipped: [] };
-  }
-
-  console.log(`\n🤖 Analyzing context with Gemini...`);
-  const bubbles: Bubble[] = [];
-  const skipped: Array<{ text: string; reason: string }> = [];
-  const uniqueCharacters = new Set<string>();
-
-  for (let i = 0; i < ocrPredictions.length; i++) {
-    const { ocr_text, ...box } = ocrPredictions[i]!;
-    const textPreview =
-      ocr_text.slice(0, 40) + (ocr_text.length > 40 ? "..." : "");
-
-    // if (i === 0) {
-    console.log(
-      `   [${i + 1}/${ocrPredictions.length}] Analyzing: "${textPreview}"`,
-    );
-    // } else {
-    //   console.log(
-    // `   [${i + 1}/${ocrPredictions.length}] Skipping: "${textPreview}"`,
-    //   );
-    //   continue;
-    // }
-
-    try {
-      const context = await analyzeContextGemini(
-        gemini,
-        imageBuffer,
-        ocr_text,
-        box,
-        Array.from(uniqueCharacters),
-        options.additionalContext,
-      );
-
-      console.log(
-        `      → Type: ${context.type}, Speaker: ${context.speaker ?? "null"}, Emotion: ${context.emotion}`,
-      );
-
-      // Wait 2 seconds between API calls to prevent rate limiting
-      // Skip delay on last iteration
-      if (i < ocrPredictions.length - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-      }
-
-      // Filter out SFX and BACKGROUND
-      if (context.type === "SFX" || context.type === "BACKGROUND") {
-        skipped.push({
-          text: ocr_text,
-          reason: `Type: ${context.type}`,
-        });
-        console.log(`      ⏭️  Skipped (${context.type})`);
-        continue;
-      }
-
-      // Generate bubble ID
-      const bubbleId = `${pageName}_b${String(i + 1).padStart(2, "0")}`;
-
-      // Handle NARRATION and CAPTION types
-      const speaker =
-        context.type === "NARRATION" || context.type === "CAPTION"
-          ? "Narrator"
-          : context.speaker;
-      const emotion =
-        context.type === "NARRATION" || context.type === "CAPTION"
-          ? "Neutral"
-          : context.emotion;
-
-      !!speaker && uniqueCharacters.add(speaker);
-
-      bubbles.push({
-        id: bubbleId,
-        box_2d: box,
-        ocr_text,
-        type: context.type as Bubble["type"],
-        speaker,
-        emotion,
-        characterType: context.characterType,
-        side: context.side,
-        voiceDescription: context.voiceDescription,
-        textWithCues: context.textWithCues,
-        aiReasoning: context.aiReasoning,
-      });
-    } catch (error) {
-      console.error(`      ❌ Error analyzing bubble ${i + 1}:`, error);
-      skipped.push({
-        text: ocr_text,
-        reason: `Error: ${error instanceof Error ? error.message : String(error)}`,
-      });
-    }
-  }
-
-  // write bubbles to file
-  await fs.writeFile(
-    join(options.outDir, `${pageName}-gemini-context.json`),
-    JSON.stringify(bubbles, null, 2),
-  );
-  return { bubbles, skipped };
-}
-
-/* helper functions */
 /**
  * Analyze context using Gemini API
  * Exported for use in backfill scripts
