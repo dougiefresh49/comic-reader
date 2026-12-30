@@ -538,17 +538,24 @@ export default function ZenComicReader({
   const orderedPanelVoicedBubblesRef = useRef(orderedPanelVoicedBubbles);
   const panelsRef = useRef(panels);
   const playBubbleRef = useRef<(b: Bubble) => void | undefined>(undefined);
-  const goNextPanelRef = useRef(goNextPanel);
+  const autoAdvancePanelRef = useRef(goNextPanel);
 
   useEffect(() => {
+    // Stop the previous panel even when the new one has no clip to replace
+    // it. Entering panel view by double tap keeps the page's playing clip.
+    if (
+      panelViewMode &&
+      panelViewModeRef.current &&
+      panelIndexRef.current !== panelIndex
+    ) {
+      stopAllRef.current();
+    }
     panelViewModeRef.current = panelViewMode;
-  }, [panelViewMode]);
+    panelIndexRef.current = panelIndex;
+  }, [panelViewMode, panelIndex]);
   useEffect(() => {
     panelAutoPlayRef.current = panelAutoPlay;
   }, [panelAutoPlay]);
-  useEffect(() => {
-    panelIndexRef.current = panelIndex;
-  }, [panelIndex]);
   useEffect(() => {
     orderedPanelVoicedBubblesRef.current = orderedPanelVoicedBubbles;
   }, [orderedPanelVoicedBubbles]);
@@ -556,8 +563,16 @@ export default function ZenComicReader({
     panelsRef.current = panels;
   }, [panels]);
   useEffect(() => {
-    goNextPanelRef.current = goNextPanel;
-  }, [goNextPanel]);
+    // Both dwell timers use the setting as of the turn, including changes
+    // made while the clip was playing. Manual turns always use goNextPanel.
+    autoAdvancePanelRef.current = () => {
+      if (!autoAdvancePage && panelIndex === panels.length - 1) {
+        setPanelAutoPlay(false);
+        return;
+      }
+      goNextPanel();
+    };
+  }, [goNextPanel, autoAdvancePage, panelIndex, panels.length]);
 
   const handleBubbleEnded = useCallback(
     (b: Bubble) => {
@@ -587,7 +602,7 @@ export default function ZenComicReader({
               )
             : 1200;
         panelTimerRef.current = setTimeout(() => {
-          goNextPanelRef.current();
+          autoAdvancePanelRef.current();
         }, dwellMs);
         return;
       }
@@ -753,7 +768,7 @@ export default function ZenComicReader({
     clearPanelTimer();
     if (keepCurrentClipRef.current) {
       keepCurrentClipRef.current = false;
-      return;
+      return clearPanelTimer;
     }
     const panel = panels[panelIndex];
     if (!panel) return;
@@ -765,7 +780,7 @@ export default function ZenComicReader({
           ? Math.max(600, panel.estimatedDurationSeconds * 1000)
           : SILENT_PANEL_DWELL_MS;
       panelTimerRef.current = setTimeout(() => {
-        goNextPanelRef.current();
+        autoAdvancePanelRef.current();
       }, ms);
       return () => clearPanelTimer();
     }
@@ -787,6 +802,10 @@ export default function ZenComicReader({
 
   const handleBubbleClick = useCallback(
     (bubble: Bubble) => {
+      // A silent bubble has no ended event. Leave read-aloud and its timer
+      // alone, including when the tap lands between clips.
+      const voiced = hasAudio(groupUnits.get(bubble.id)?.lead ?? bubble);
+      if (panelViewMode && panelAutoPlay && !voiced) return;
       cancelPending();
       clearPanelTimer();
       // A group member pauses or resumes only while its own words are the
@@ -810,11 +829,7 @@ export default function ZenComicReader({
       if (onIt && isPlaying) {
         readAloudCarryTo = null;
         setPanelAutoPlay(false);
-      } else if (
-        autoPlayEnabled &&
-        !panelAutoPlay &&
-        hasAudio(groupUnits.get(bubble.id)?.lead ?? bubble)
-      ) {
+      } else if (autoPlayEnabled && !panelAutoPlay && voiced) {
         readAloudFromCurrentClip();
       }
     },
