@@ -10,16 +10,33 @@ export function useDoubleTap(
   onDoubleTap: () => void,
   onSingleTap?: () => void,
 ) {
+  const startRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   return useCallback(
     (): HTMLAttributes<HTMLElement> => ({
-      onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-        if (e.button !== 0) return;
-
-        const target = e.target as HTMLElement;
-        if (target.closest("button") || target.closest("a")) return;
+      // The panel swipe can capture the pointer on the outer container.
+      // Count completed taps there so two drags cannot toggle views.
+      onPointerDownCapture: (e) => {
+        startRef.current = null;
+        if (!e.isPrimary || e.button !== 0) return;
+        if ((e.target as HTMLElement).closest("button, a")) return;
+        startRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      },
+      onPointerCancelCapture: () => {
+        startRef.current = null;
+      },
+      onPointerUpCapture: (e) => {
+        const start = startRef.current;
+        startRef.current = null;
+        if (
+          !start ||
+          start.id !== e.pointerId ||
+          Math.hypot(e.clientX - start.x, e.clientY - start.y) >
+            DOUBLE_TAP_MAX_DIST
+        )
+          return;
 
         const now = Date.now();
         const prev = lastTapRef.current;
@@ -35,12 +52,6 @@ export function useDoubleTap(
             DOUBLE_TAP_MAX_DIST
         ) {
           lastTapRef.current = null;
-          // The double tap claims this tap: it swaps panel view's gesture
-          // handlers for page view's pinch and swipe ones, or back, before
-          // the pointerup. A handler under this one that saw only the down
-          // keeps its start point, and a later pointerup reads it as a swipe
-          // that turns the page (#734).
-          e.stopPropagation();
           if (singleTapTimerRef.current) {
             clearTimeout(singleTapTimerRef.current);
             singleTapTimerRef.current = null;
