@@ -6,7 +6,7 @@ import { parseTag } from "~/lib/audio-library";
 
 /**
  * Build the full set of URLs the reader needs to play an issue
- * offline: all page WebPs, all bubble dialogue audio, plus every
+ * offline: public routes, all page WebPs, all bubble dialogue audio, plus every
  * library audio file referenced by any panel's tags.
  *
  * The result is sent to the service worker via postMessage so it can
@@ -16,22 +16,29 @@ export async function getIssueOfflineUrls(
   bookId: string,
   issueId: string,
   pageCount: number,
+  seriesId?: string,
 ): Promise<string[]> {
-  const urls = new Set<string>();
+  // No download button for an incomplete manifest. The book is still readable.
+  if (pageCount < 1) return [];
+  const book = `/book/${bookId}`;
+  const urls = new Set(["/", book]);
+  if (seriesId) urls.add(`/series/${seriesId}`);
 
-  // 1. Page images.
+  // 1. Every page must also open directly after a cold start.
   for (let p = 1; p <= pageCount; p++) {
+    urls.add(`${book}/${issueId}/${p}`);
     urls.add(pageImageUrl(bookId, issueId, p));
   }
 
   // 2. Bubble dialogue audio (one mp3 per bubble that has audio).
-  const { data: bubbles } = await supabase
+  const { data: bubbles, error: bubblesError } = await supabase
     .from("bubbles")
     .select("id, audio_storage_path")
     .eq("book_id", bookId)
     .eq("issue_id", issueId)
     .not("audio_storage_path", "is", null);
-  for (const b of (bubbles ?? []) as Array<{
+  if (bubblesError || !bubbles) return [];
+  for (const b of bubbles as Array<{
     id: string;
     audio_storage_path: string | null;
   }>) {
@@ -43,12 +50,13 @@ export async function getIssueOfflineUrls(
   // 3. Library audio referenced by any panel's audio_tags + effect_tags
   //    that map to a sfx file. Effect tags don't have audio of their own,
   //    so only ambience/sfx/music_mood are relevant.
-  const { data: panels } = await supabase
+  const { data: panels, error: panelsError } = await supabase
     .from("panels")
     .select("audio_tags")
     .eq("book_id", bookId)
     .eq("issue_id", issueId);
-  for (const p of (panels ?? []) as Array<{
+  if (panelsError || !panels) return [];
+  for (const p of panels as Array<{
     audio_tags: {
       ambience?: string[];
       sfx?: string[];

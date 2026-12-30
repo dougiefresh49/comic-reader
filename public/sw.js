@@ -1,25 +1,18 @@
-/* Comic Reader service worker — offline asset cache.
- *
- * The reader's heavy assets are pages (WebP), audio (MP3), and the
- * audio library (MP3). We cache them per issue so kids can read on
- * a plane without burning data, and the dialogue/sfx still play.
- *
- * Strategy:
- *   - Install: claim clients immediately, no precache.
- *   - Fetch: cache-first for assets matching CACHEABLE_PATTERNS;
- *     network-first for everything else (HTML / API).
- *   - Population: the page calls postMessage({type:'PREFETCH', urls})
- *     to download a list ahead of going offline.
+/* Cache public reader routes only on explicit download. Online navigation
+ * always gets live data. Hashed Next assets and comic media are cache-first.
  */
-
 const CACHE_NAME = "comic-reader-v1";
-const CACHEABLE_PATTERNS = [
-  /\/storage\/v1\/object\/public\/comic-pages\//,
-  /\/storage\/v1\/object\/public\/comic-audio\//,
-];
+const MEDIA = /^\/storage\/v1\/object\/public\/comic-(pages|audio)\//;
+const READER_PAGE = /^\/book\/[^/]+\/[^/]+\/\d+$/;
+const SHELF = /^\/(?:(?:book|series)\/[^/]+)?$/;
+const isRoute = (path) => READER_PAGE.test(path) || SHELF.test(path);
+const STATIC = /^\/(?:_next\/static\/|favicon\.ico$)/;
+// Next's _rsc query varies with the originating page. Store a full route
+// response (no router state header) separately from the HTML for cold opens.
+const flightKey = (path) => path + "?_rsc=offline";
 
 self.addEventListener("install", (e) => {
-  self.skipWaiting();
+  e.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (e) => {
@@ -27,67 +20,128 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  const url = event.request.url;
-  const cacheable = CACHEABLE_PATTERNS.some((p) => p.test(url));
-  if (!cacheable) return;
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const { origin, pathname } = new URL(request.url);
+  const local = origin === self.location.origin;
+  const flight = request.headers.get("RSC") === "1";
+  if (local && isRoute(pathname) && (flight || request.mode === "navigate")) {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const key = flight ? flightKey(pathname) : pathname;
+        return (
+          (await cache.match(key, { ignoreVary: true })) ?? Response.error()
+        );
+      }),
+    );
+    return;
+  }
 
+  const media = MEDIA.test(pathname);
+  if (!media && !(local && STATIC.test(pathname))) return;
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(event.request);
+      const cached = await cache.match(request);
       if (cached) return cached;
-      try {
-        const fresh = await fetch(event.request);
-        if (fresh && fresh.ok && fresh.type === "basic") {
-          cache.put(event.request, fresh.clone()).catch(() => {});
-        } else if (fresh && fresh.ok && fresh.type === "cors") {
-          // Supabase storage responses are CORS responses; we can still
-          // cache them with put() as long as they're successful.
-          cache.put(event.request, fresh.clone()).catch(() => {});
-        }
-        return fresh;
-      } catch (err) {
-        // No cache hit + offline → 504. The UI shows a friendly fallback.
-        return new Response("Offline and not in cache", {
-          status: 504,
-          statusText: "Offline",
-        });
+      const fresh = await fetch(request);
+      if (media && fresh.status === 200) {
+        cache.put(request, fresh.clone()).catch(() => {});
       }
+      return fresh;
     })(),
   );
 });
 
-// Prefetch helper triggered by the OfflineDownload button.
 self.addEventListener("message", (event) => {
   const data = event.data;
-  if (!data || data.type !== "PREFETCH") return;
-  const urls = Array.isArray(data.urls) ? data.urls : [];
-  const port = event.ports[0];
-  void prefetch(urls, port);
+  if (data?.type !== "PREFETCH" || !Array.isArray(data.urls)) return;
+  event.waitUntil(prefetch(data.urls, event.ports[0]));
 });
 
 async function prefetch(urls, port) {
-  const cache = await caches.open(CACHE_NAME);
   let done = 0;
   let failed = 0;
-  // Don't hammer Supabase — limit to 6 concurrent.
-  const limit = 6;
-  let idx = 0;
-  async function worker() {
-    while (idx < urls.length) {
-      const url = urls[idx++];
-      try {
-        const res = await fetch(url, { cache: "no-cache" });
-        if (res.ok) await cache.put(url, res.clone());
-        else failed++;
-      } catch {
-        failed++;
+  const assets = new Set();
+  // Include the scripts and styles named in each document and the fonts
+  // named in CSS. New builds give these files different hashes.
+  async function download(cache, path) {
+    const url = new URL(path, self.location.origin);
+    const local = url.origin === self.location.origin;
+    const route = local && isRoute(url.pathname);
+    if (
+      !route &&
+      !MEDIA.test(url.pathname) &&
+      !(local && STATIC.test(url.pathname))
+    ) {
+      throw new Error("Unexpected download URL");
+    }
+    const res = await fetch(url, { cache: "no-cache" });
+    if (res.status !== 200 || res.redirected)
+      throw new Error("Download failed");
+    if (route || url.pathname.endsWith(".css")) {
+      const text = await res.clone().text();
+      if (
+        route &&
+        (!text.includes("/_next/static/chunks/") ||
+          (READER_PAGE.test(url.pathname) &&
+            !text.includes("data-reader-page")))
+      ) {
+        throw new Error("Incomplete page");
       }
-      done++;
-      port?.postMessage({ done, total: urls.length, failed });
+      for (const [, asset] of text.matchAll(
+        /(?:src="|href="|url\(["']?)(\/_next\/static\/[^"'()\s>]+|\/favicon\.ico)/g,
+      )) {
+        if (!assets.has(asset)) {
+          assets.add(asset);
+          urls.push(asset);
+        }
+      }
+    }
+    await cache.put(url, res);
+    if (route) {
+      const key = flightKey(url.pathname);
+      const flight = await fetch(key, {
+        headers: { RSC: "1" },
+        cache: "no-cache",
+      });
+      if (
+        !flight.ok ||
+        !flight.headers.get("content-type")?.startsWith("text/x-component") ||
+        (READER_PAGE.test(url.pathname) &&
+          !(await flight.clone().text()).includes("data-reader-page"))
+      ) {
+        throw new Error("Missing navigation data");
+      }
+      await cache.put(key, flight);
     }
   }
-  await Promise.all(Array.from({ length: limit }, worker));
-  port?.postMessage({ done, total: urls.length, failed, complete: true });
+
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    let idx = 0;
+    async function worker() {
+      while (idx < urls.length) {
+        try {
+          await download(cache, urls[idx++]);
+        } catch {
+          failed++;
+        }
+        done++;
+        port?.postMessage({ done, total: urls.length, failed });
+      }
+    }
+    await Promise.all(Array.from({ length: 4 }, worker));
+  } catch {
+    failed++;
+  }
+  port?.postMessage({
+    done,
+    total: urls.length,
+    failed,
+    complete: true,
+    reader: true,
+  });
   port?.close();
 }

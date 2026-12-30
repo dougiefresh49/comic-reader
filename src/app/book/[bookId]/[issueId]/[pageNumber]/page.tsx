@@ -23,7 +23,12 @@ export default async function BookPage({ params }: BookPageProps) {
   if (!reader) notFound();
 
   return (
-    <main className="min-h-screen bg-black">
+    // The offline worker checks both HTML and navigation responses for this
+    // marker. A streamed server error can arrive with status 200.
+    <main
+      className="min-h-screen bg-black"
+      data-reader-page={reader.pageNumber}
+    >
       <ZenComicReader {...reader} />
     </main>
   );

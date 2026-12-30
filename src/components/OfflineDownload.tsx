@@ -15,12 +15,12 @@ interface Progress {
   total: number;
   failed: number;
   complete: boolean;
+  reader?: boolean;
 }
 
 /**
  * Triggers the service worker to prefetch every URL needed for an
- * issue. Shows a progress bar; clicking again after completion is a
- * no-op since SW will already have everything cached.
+ * issue. Clicking again refreshes the download or retries a failure.
  *
  * Usage on the book page or issue card. Renders nothing if service
  * workers aren't supported (Safari incognito, old browsers).
@@ -61,7 +61,8 @@ export function OfflineDownload({ urls, label }: Props) {
   const pct = progress
     ? Math.round((progress.done / Math.max(1, progress.total)) * 100)
     : 0;
-  const done = progress?.complete ?? false;
+  // An older worker can finish a media-only download during an update.
+  const done = progress?.complete && progress.reader && progress.failed === 0;
 
   return (
     <div className="flex flex-col gap-1">
@@ -102,9 +103,11 @@ export function OfflineDownload({ urls, label }: Props) {
           />
         </div>
       )}
-      {progress?.complete && progress.failed > 0 && (
+      {progress?.complete && !done && (
         <span className="text-[10px] text-amber-400">
-          {progress.failed} file(s) failed — partial offline only
+          {progress.failed
+            ? `${progress.failed} file${progress.failed === 1 ? "" : "s"} failed. Try again.`
+            : "Reload to update the offline reader."}
         </span>
       )}
     </div>
