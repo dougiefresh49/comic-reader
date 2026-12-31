@@ -26,7 +26,7 @@ interface Progress {
  * workers aren't supported (Safari incognito, old browsers).
  */
 export function OfflineDownload({ urls, label }: Props) {
-  const { ready, registration } = useServiceWorker();
+  const sw = useServiceWorker();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [busy, setBusy] = useState(false);
   // Mounted is only true after the first client effect runs. Skipping
@@ -39,8 +39,6 @@ export function OfflineDownload({ urls, label }: Props) {
   }, []);
 
   const start = useCallback(async () => {
-    if (!ready) return;
-    const sw = registration?.active ?? navigator.serviceWorker.controller;
     if (!sw) return;
     setBusy(true);
     setProgress({ done: 0, total: urls.length, failed: 0, complete: false });
@@ -53,7 +51,7 @@ export function OfflineDownload({ urls, label }: Props) {
       }
     };
     sw.postMessage({ type: "PREFETCH", urls }, [channel.port2]);
-  }, [ready, registration, urls]);
+  }, [sw, urls]);
 
   if (!mounted) return null;
   if (!("serviceWorker" in navigator)) return null;
@@ -68,7 +66,7 @@ export function OfflineDownload({ urls, label }: Props) {
     <div className="flex flex-col gap-1">
       <button
         type="button"
-        disabled={!ready || busy}
+        disabled={!sw || busy}
         onClick={start}
         className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
           done

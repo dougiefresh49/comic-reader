@@ -42,11 +42,12 @@ self.addEventListener("fetch", (event) => {
   if (!media && !(local && STATIC.test(pathname))) return;
   event.respondWith(
     (async () => {
-      const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request);
+      // A browser that denies Cache Storage must still load the app online.
+      const cache = await caches.open(CACHE_NAME).catch(() => null);
+      const cached = await cache?.match(request).catch(() => null);
       if (cached) return cached;
       const fresh = await fetch(request);
-      if (media && fresh.status === 200) {
+      if (cache && media && fresh.status === 200) {
         cache.put(request, fresh.clone()).catch(() => {});
       }
       return fresh;
