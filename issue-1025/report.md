@@ -21,3 +21,11 @@ I ran the production build against a read-only fixture with six pages and 17 aud
 ## Fixes and limits
 
 Download waits for the new worker. If the browser denies cache access, the online reader still loads. Older downloads need refreshing. Phone and TV hardware were outside this check.
+
+## Review retest at 5c6362c
+
+I reproduced all three review findings on the test comic and repeated the same inputs after the fixes.
+
+- Double tap out of panel view and back, then swipe left twice. Before, the reader stayed on [panel 1](app-touch-before.png). After, the live region announced panel 2 and then panel 3.
+- Press Right during a line. Before, the media element sought from 0.66 seconds to zero. After, it paused without seeking and the next clip started. Chrome was muted, so this cannot confirm how a TV decoder sounds.
+- Force reload a book page with the current worker installed. The tab lost its controller and the [download button](app-reload-before.png) stayed disabled. After the fix, the button enabled against the active worker.
