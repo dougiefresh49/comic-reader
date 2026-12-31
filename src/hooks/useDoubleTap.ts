@@ -27,7 +27,8 @@ export function useDoubleTap(
       onPointerCancelCapture: () => {
         startRef.current = null;
       },
-      onPointerUpCapture: (e) => {
+      // Let the swipe handler finish before switching views on a double tap.
+      onPointerUp: (e) => {
         const start = startRef.current;
         startRef.current = null;
         if (

@@ -13,12 +13,18 @@ export function useServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
     const workers = navigator.serviceWorker;
     const url = new URL(READER_WORKER, location.origin).href;
+    // A hard reload bypasses the controller for this tab only. The active
+    // worker can still handle explicit downloads.
+    let registration: ServiceWorkerRegistration | undefined;
     const sync = () => {
-      const current = workers.controller;
+      const current = workers.controller ?? registration?.active;
       setWorker(current?.scriptURL === url ? current : null);
     };
     workers.addEventListener("controllerchange", sync);
-    sync();
+    void workers.ready.then((ready) => {
+      registration = ready;
+      sync();
+    });
     return () => workers.removeEventListener("controllerchange", sync);
   }, []);
 

@@ -541,19 +541,6 @@ export default function ZenComicReader({
   const autoAdvancePanelRef = useRef(goNextPanel);
 
   useEffect(() => {
-    // Stop the previous panel even when the new one has no clip to replace
-    // it. Entering panel view by double tap keeps the page's playing clip.
-    if (
-      panelViewMode &&
-      panelViewModeRef.current &&
-      panelIndexRef.current !== panelIndex
-    ) {
-      stopAllRef.current();
-    }
-    panelViewModeRef.current = panelViewMode;
-    panelIndexRef.current = panelIndex;
-  }, [panelViewMode, panelIndex]);
-  useEffect(() => {
     panelAutoPlayRef.current = panelAutoPlay;
   }, [panelAutoPlay]);
   useEffect(() => {
@@ -614,6 +601,7 @@ export default function ZenComicReader({
   const {
     playBubble: rawPlayBubble,
     seekCurrent,
+    stopCurrent,
     stopAll,
     togglePlayPause,
     isPlaying,
@@ -628,6 +616,20 @@ export default function ZenComicReader({
     playbackRate,
   });
   stopAllRef.current = stopAll;
+
+  useEffect(() => {
+    // Stop the previous panel even when the new one has no clip to replace
+    // it. Entering panel view by double tap keeps the page's playing clip.
+    if (
+      panelViewMode &&
+      panelViewModeRef.current &&
+      panelIndexRef.current !== panelIndex
+    ) {
+      stopCurrent();
+    }
+    panelViewModeRef.current = panelViewMode;
+    panelIndexRef.current = panelIndex;
+  }, [panelViewMode, panelIndex, stopCurrent]);
 
   // A joined group's member plays the lead's clip from the member's first
   // word, reusing the clip when it is already loaded (#451).
@@ -1057,13 +1059,13 @@ export default function ZenComicReader({
         <div
           className="relative flex flex-1 items-center justify-center overflow-hidden p-4"
           data-tv-stage={tvMode ? "" : undefined}
+          {...doubleTapProps}
         >
           <div
             ref={panelContainerRef}
             tabIndex={panelViewMode ? 0 : -1}
             className="relative flex h-full w-full touch-none items-center justify-center outline-none"
             {...(panelViewMode ? gestureProps : pinchHandlers)}
-            {...doubleTapProps}
             // Native image drag cancels the swipe in either view.
             onDragStart={(e) => e.preventDefault()}
           >
