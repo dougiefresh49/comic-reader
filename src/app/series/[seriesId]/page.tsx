@@ -39,6 +39,7 @@ export default async function SeriesDetailPage({ params }: SeriesDetailProps) {
             book.id,
             issue.id,
             issue.pageCount,
+            book.series?.id,
           );
         });
     }),

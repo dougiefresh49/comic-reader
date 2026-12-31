@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { READER_WORKER } from "~/hooks/useServiceWorker";
 
 /**
  * Registers /sw.js once at the root layout. Without this, the service
@@ -13,9 +14,11 @@ export function ServiceWorkerRegistrar() {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
       return;
     }
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((err) => {
-      console.warn("Service worker registration failed:", err);
-    });
+    navigator.serviceWorker
+      .register(READER_WORKER, { scope: "/" })
+      .catch((err) => {
+        console.warn("Service worker registration failed:", err);
+      });
   }, []);
   return null;
 }

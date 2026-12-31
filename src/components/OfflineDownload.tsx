@@ -15,18 +15,18 @@ interface Progress {
   total: number;
   failed: number;
   complete: boolean;
+  reader?: boolean;
 }
 
 /**
  * Triggers the service worker to prefetch every URL needed for an
- * issue. Shows a progress bar; clicking again after completion is a
- * no-op since SW will already have everything cached.
+ * issue. Clicking again refreshes the download or retries a failure.
  *
  * Usage on the book page or issue card. Renders nothing if service
  * workers aren't supported (Safari incognito, old browsers).
  */
 export function OfflineDownload({ urls, label }: Props) {
-  const { ready, registration } = useServiceWorker();
+  const sw = useServiceWorker();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [busy, setBusy] = useState(false);
   // Mounted is only true after the first client effect runs. Skipping
@@ -39,8 +39,6 @@ export function OfflineDownload({ urls, label }: Props) {
   }, []);
 
   const start = useCallback(async () => {
-    if (!ready) return;
-    const sw = registration?.active ?? navigator.serviceWorker.controller;
     if (!sw) return;
     setBusy(true);
     setProgress({ done: 0, total: urls.length, failed: 0, complete: false });
@@ -53,7 +51,7 @@ export function OfflineDownload({ urls, label }: Props) {
       }
     };
     sw.postMessage({ type: "PREFETCH", urls }, [channel.port2]);
-  }, [ready, registration, urls]);
+  }, [sw, urls]);
 
   if (!mounted) return null;
   if (!("serviceWorker" in navigator)) return null;
@@ -61,13 +59,14 @@ export function OfflineDownload({ urls, label }: Props) {
   const pct = progress
     ? Math.round((progress.done / Math.max(1, progress.total)) * 100)
     : 0;
-  const done = progress?.complete ?? false;
+  // An older worker can finish a media-only download during an update.
+  const done = progress?.complete && progress.reader && progress.failed === 0;
 
   return (
     <div className="flex flex-col gap-1">
       <button
         type="button"
-        disabled={!ready || busy}
+        disabled={!sw || busy}
         onClick={start}
         className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
           done
@@ -102,9 +101,11 @@ export function OfflineDownload({ urls, label }: Props) {
           />
         </div>
       )}
-      {progress?.complete && progress.failed > 0 && (
+      {progress?.complete && !done && (
         <span className="text-[10px] text-amber-400">
-          {progress.failed} file(s) failed — partial offline only
+          {progress.failed
+            ? `${progress.failed} file${progress.failed === 1 ? "" : "s"} failed. Try again.`
+            : "Reload to update the offline reader."}
         </span>
       )}
     </div>

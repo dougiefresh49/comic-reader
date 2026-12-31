@@ -130,7 +130,7 @@ export function usePinchZoom({
     [disabled],
   );
 
-  const onPointerUp = useCallback(
+  const endPointer = useCallback(
     (e: React.PointerEvent) => {
       if (disabled) return;
       const pointers = pointerMapRef.current;
@@ -143,6 +143,7 @@ export function usePinchZoom({
       if (pointers.size < 2) pinchRef.current = null;
 
       if (
+        e.type === "pointerup" &&
         !wasPinch &&
         scaleRef.current === 1 &&
         swipeStartRef.current !== null
@@ -163,8 +164,8 @@ export function usePinchZoom({
     handlers: {
       onPointerDown,
       onPointerMove,
-      onPointerUp,
-      onPointerCancel: onPointerUp,
+      onPointerUp: endPointer,
+      onPointerCancel: endPointer,
     },
   };
 }

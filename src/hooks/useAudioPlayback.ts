@@ -328,6 +328,7 @@ export function useAudioPlayback({
   return {
     playBubble,
     seekCurrent,
+    stopCurrent,
     stopAll,
     togglePlayPause,
     isPlaying,

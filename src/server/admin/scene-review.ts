@@ -30,6 +30,7 @@ export async function getSceneReviewData(
   bookId: string,
   issueId: string,
 ): Promise<SceneReviewData> {
+  // Save replaces every scene, so only a successful read may open the editor.
   const [panelRes, sceneRes] = await Promise.all([
     supabaseAdmin
       .from("panels")
@@ -39,12 +40,14 @@ export async function getSceneReviewData(
       .eq("book_id", bookId)
       .eq("issue_id", issueId)
       .order("page_number")
-      .order("sort_order"),
+      .order("sort_order")
+      .throwOnError(),
     supabaseAdmin
       .from("music_scenes")
       .select("id, music_mood, label, start_panel_id, end_panel_id")
       .eq("book_id", bookId)
-      .eq("issue_id", issueId),
+      .eq("issue_id", issueId)
+      .throwOnError(),
   ]);
 
   type RawPanel = {
@@ -57,17 +60,15 @@ export async function getSceneReviewData(
     scene_id: string | null;
   };
 
-  const panels: ScenePanel[] = ((panelRes.data ?? []) as RawPanel[]).map(
-    (p) => ({
-      id: p.id,
-      panelId: p.panel_id,
-      pageNumber: p.page_number,
-      sortOrder: p.sort_order,
-      musicMood: p.audio_tags?.music_mood ?? "transition_neutral",
-      isNewScene: p.is_new_scene,
-      sceneId: p.scene_id,
-    }),
-  );
+  const panels: ScenePanel[] = (panelRes.data as RawPanel[]).map((p) => ({
+    id: p.id,
+    panelId: p.panel_id,
+    pageNumber: p.page_number,
+    sortOrder: p.sort_order,
+    musicMood: p.audio_tags?.music_mood ?? "transition_neutral",
+    isNewScene: p.is_new_scene,
+    sceneId: p.scene_id,
+  }));
 
   type RawScene = {
     id: string;
@@ -77,7 +78,7 @@ export async function getSceneReviewData(
     end_panel_id: string;
   };
 
-  const scenes: SceneRow[] = ((sceneRes.data ?? []) as RawScene[]).map((s) => ({
+  const scenes: SceneRow[] = (sceneRes.data as RawScene[]).map((s) => ({
     id: s.id,
     musicMood: s.music_mood,
     label: s.label,
