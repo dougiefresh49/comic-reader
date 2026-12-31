@@ -499,10 +499,6 @@ export function lockReason(slot: RosterSlot): string | null {
 export const holderName = (slot: RosterSlot) =>
   slot.holder.kind === "free" ? "free" : slot.holder.name;
 
-/** The voice a slot holds, by its `voices` row when it has one. */
-export const holderVoiceId = (slot: RosterSlot) =>
-  slot.holder.kind === "free" ? null : slot.holder.voiceUuid;
-
 export const backupWord = (b: RosterSlot["backup"]) =>
   b === "ready"
     ? "backed up"

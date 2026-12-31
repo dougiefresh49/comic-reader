@@ -405,14 +405,6 @@ export function voiceFor(
   return found.voice;
 }
 
-/** True when the issue's castlist row for the character has `no_audio`: deliberate silence, not voice work. */
-export function isNoAudio(
-  book: BookCast,
-  characterId: string,
-  issueId: string,
-): boolean {
-  return castRow(book, characterId, issueId)?.no_audio === true;
-}
 /** `issues.wiki_appearances` as name and qualifier pairs, whatever the JSON holds. */
 function wikiNames(value: unknown): { name: string; qualifier: string }[] {
   if (!Array.isArray(value)) return [];
@@ -650,75 +642,6 @@ export async function setIssueVoice(
   await updateRow(client, bookId, issueId, characterId, patch);
 }
 
-/**
- * Compare-and-set on the issue's row for the character: points it at `to`
- * (null: none of its own, so the chain inherits the book's latest voice)
- * only while it still holds `from`. Inserts nothing. True when it changed.
- */
-export async function swapIssueVoice(
-  client: Client,
-  bookId: string,
-  issueId: string,
-  characterId: string,
-  from: string,
-  to: string | null,
-): Promise<boolean> {
-  const { data, error } = await db(client)
-    .from("castlist")
-    .update({ voice_uuid: to })
-    .eq("book_id", bookId)
-    .eq("issue_id", issueId)
-    .eq("character_id", characterId)
-    .eq("voice_uuid", from)
-    .select("issue_id");
-  must(`swapping the voice of castlist ${issueId}/${characterId}`, error);
-  return (data?.length ?? 0) > 0;
-}
-
-/**
- * Deletes the character's settled `casting_tasks` rows for the issue
- * (`complete` or `skipped`, no `carryOut` record), so the voice-work planner
- * reads the character afresh. Pending and in-progress rows and any row with
- * a record are live work and stay. Returns the rows deleted.
- */
-export async function clearSettledTasks(
-  client: Client,
-  bookId: string,
-  issueId: string,
-  characterId: string,
-): Promise<number> {
-  const { data, error } = await client
-    .from("casting_tasks")
-    .delete()
-    .eq("book_id", bookId)
-    .eq("issue_id", issueId)
-    .eq("character_id", characterId)
-    .in("status", ["complete", "skipped"])
-    .is("operation", null)
-    .select("character_id");
-  must(`clearing ${characterId}'s settled casting tasks`, error);
-  return (data ?? []).length;
-}
-
-/** The issue's castlist row for one character, read on its own; null when there is none. */
-export async function readCastRow(
-  client: Client,
-  bookId: string,
-  issueId: string,
-  characterId: string,
-): Promise<CastRow | null> {
-  const { data, error } = await db(client)
-    .from("castlist")
-    .select(CAST_COLUMNS)
-    .eq("book_id", bookId)
-    .eq("issue_id", issueId)
-    .eq("character_id", characterId)
-    .limit(1);
-  must(`reading castlist ${issueId}/${characterId}`, error);
-  const row = data?.[0];
-  return row ? named(row) : null;
-}
-
 export interface SeedResult {
   inserted: string[];
   /** Members that already had a row, removed ones included. */
@@ -832,25 +755,6 @@ export async function setNoAudio(
   }
   await writeRow(client, book, issueId, characterId, { no_audio: true });
   return 1;
-}
-
-/** Sets the character's voice on its castlist rows in every issue of the book (decisions row 28); inserts none. Returns the rows written. */
-export async function setVoice(
-  client: Client,
-  bookId: string,
-  characterId: string,
-  voiceUuid: string,
-): Promise<number> {
-  if (!(await voiceExists(client, voiceUuid)))
-    throw new Error(`cast: no voice ${voiceUuid}`);
-  const { data, error } = await db(client)
-    .from("castlist")
-    .update({ voice_uuid: voiceUuid })
-    .eq("book_id", bookId)
-    .eq("character_id", characterId)
-    .select("issue_id");
-  must(`setting the voice of ${characterId}`, error);
-  return data?.length ?? 0;
 }
 
 /**
@@ -1045,29 +949,4 @@ export async function readVoiceRequests(
     status: t.status,
     completedAt: t.completed_at,
   }));
-}
-
-/** Cancels a voice request by deleting its row; a casting task with no `action` is not a request and stays. */
-export async function cancelVoiceRequest(
-  client: Client,
-  bookId: string,
-  issueId: string,
-  characterId: string,
-): Promise<void> {
-  const { data, error } = await client
-    .from("casting_tasks")
-    .delete()
-    .eq("book_id", bookId)
-    .eq("issue_id", issueId)
-    .eq("character_id", characterId)
-    .not("action", "is", null)
-    .is("operation", null)
-    .select("character_id");
-  must(`cancelling the voice request for ${characterId}`, error);
-  if ((data ?? []).length > 0) return;
-  const left = (await readVoiceRequests(client, bookId, issueId)).some(
-    (r) => r.characterId === characterId,
-  );
-  if (left)
-    throw new Error(`cast: a voice operation is open for ${characterId}`);
 }
