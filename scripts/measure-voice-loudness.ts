@@ -146,15 +146,17 @@ async function main() {
 
   const byVoice = new Map<string, Clip[]>();
   for (const clip of clips) {
-    if (!clip.voice_id || clip.lufs <= SILENT_LUFS) continue;
+    if (!clip.voice_id) continue;
     const mine = byVoice.get(clip.voice_id);
     if (mine) mine.push(clip);
     else byVoice.set(clip.voice_id, [clip]);
   }
   const plan = (await readVoices(supabase)).flatMap((voice) => {
     const mine = byVoice.get(voice.id);
-    if (!mine) return [];
-    const medianLufs = median(mine.map((c) => c.lufs));
+    const audible = mine?.filter((c) => c.lufs > SILENT_LUFS);
+    if (!mine || !audible?.length) return [];
+    const medianLufs = median(audible.map((c) => c.lufs));
+    // Every clip, even one too short to have a loudness: it can still clip.
     const truePeak = Math.max(...mine.map((c) => c.truePeak));
     const wanted = TARGET_LUFS - medianLufs;
     const gainDb = round1(Math.min(wanted, TRUE_PEAK_CAP_DBFS - truePeak));
