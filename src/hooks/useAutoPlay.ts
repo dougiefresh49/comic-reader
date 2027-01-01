@@ -3,8 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Bubble } from "~/types";
 
+/**
+ * How long read-aloud waits between two bubbles of one panel. The clips'
+ * own silence and the next clip's load time add to it (#999).
+ */
+export const BUBBLE_GAP_MS = 100;
+/** The same wait in page view when the next bubble is in another panel. */
+const PANEL_CHANGE_GAP_MS = 400;
+
 export function useAutoPlay(
   visibleBubbles: Bubble[],
+  panels: { bubbleIds: string[] }[],
   autoPlayEnabled: boolean,
   play: (bubble: Bubble) => void,
   onPageEnd?: () => void,
@@ -44,10 +53,18 @@ export function useAutoPlay(
       const next = visibleBubbles[idx + 1];
       setPending(true);
       if (next) {
-        timerRef.current = setTimeout(() => {
-          setPending(false);
-          playRef.current(next);
-        }, 400);
+        const samePanel = panels.some(
+          (p) =>
+            p.bubbleIds.includes(endedBubble.id) &&
+            p.bubbleIds.includes(next.id),
+        );
+        timerRef.current = setTimeout(
+          () => {
+            setPending(false);
+            playRef.current(next);
+          },
+          samePanel ? BUBBLE_GAP_MS : PANEL_CHANGE_GAP_MS,
+        );
       } else {
         timerRef.current = setTimeout(() => {
           setPending(false);
@@ -55,7 +72,7 @@ export function useAutoPlay(
         }, 800);
       }
     },
-    [visibleBubbles],
+    [visibleBubbles, panels],
   );
 
   useEffect(() => () => cancelPending(), [cancelPending]);
