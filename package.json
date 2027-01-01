@@ -55,6 +55,7 @@
     "train-panel-detection": "tsx --env-file=.env scripts/train-panel-detection.ts",
     "backfill-page-context": "tsx --env-file=.env scripts/backfill-page-context.ts",
     "bootstrap-audio-library": "tsx --env-file=.env scripts/bootstrap-audio-library.ts",
+    "measure-voice-loudness": "tsx --env-file=.env scripts/measure-voice-loudness.ts",
     "export-episode-mp4": "tsx --env-file=.env scripts/export-episode-mp4.ts"
   },
   "dependencies": {

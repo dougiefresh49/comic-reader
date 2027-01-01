@@ -22,6 +22,8 @@ export interface Bubble {
   textWithCues?: string;
   aiReasoning?: string;
   audioStoragePath?: string;
+  /** dB the reader turns this clip's voice up or down (`voices.loudness_gain_db`, #998); null when not measured. */
+  voiceGainDb?: number | null;
   ignored?: boolean;
   /** Lettered word boxes (`bubbles.text_geometry`, #61); null when none were read. */
   textGeometry?: TextGeometry | null;

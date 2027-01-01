@@ -8,7 +8,12 @@ import {
 } from "~/workflows/steps/casting-tasks";
 import { noActiveVoiceClaimFilter } from "./claim";
 import { firstStoredDesign, readCharacterVoices } from "./lookup";
-import type { CastlistRow, IssueTarget, VoiceRow } from "./types";
+import {
+  isProtectedVoice,
+  type CastlistRow,
+  type IssueTarget,
+  type VoiceRow,
+} from "./types";
 
 const PAGE = 1000;
 
@@ -436,4 +441,28 @@ export async function setKeepActive(
     .select("id");
   if (error) fail("update voices", error);
   return (data ?? []).length > 0;
+}
+
+/**
+ * Sets `loudness_gain_db`, the dB the reader plays this voice at (#998).
+ * Throws on a protected voice, whose only allowed write is `keep_active`, and
+ * when the row's status changed since `voice` was read, as a restore can make
+ * a row protected.
+ */
+export async function setLoudnessGain(
+  supabase: SupabaseClient,
+  voice: VoiceRow,
+  gainDb: number,
+): Promise<void> {
+  if (isProtectedVoice(voice))
+    throw new Error(`${voice.display_name} is protected: gain not written`);
+  const { data, error } = await supabase
+    .from("voices")
+    .update({ loudness_gain_db: gainDb })
+    .eq("id", voice.id)
+    .eq("status", voice.status)
+    .select("id");
+  if (error) fail("update voices", error);
+  if (!data?.length)
+    throw new Error(`update voices: ${voice.id} is gone or changed status`);
 }
