@@ -1298,6 +1298,7 @@ export type Database = {
           id: string;
           keep_active: boolean;
           labels: Json | null;
+          loudness_gain_db: number | null;
           operation_claim: string | null;
           operation_claimed_at: string | null;
           run_only: boolean;
@@ -1320,6 +1321,7 @@ export type Database = {
           id?: string;
           keep_active?: boolean;
           labels?: Json | null;
+          loudness_gain_db?: number | null;
           operation_claim?: string | null;
           operation_claimed_at?: string | null;
           run_only?: boolean;
@@ -1342,6 +1344,7 @@ export type Database = {
           id?: string;
           keep_active?: boolean;
           labels?: Json | null;
+          loudness_gain_db?: number | null;
           operation_claim?: string | null;
           operation_claimed_at?: string | null;
           run_only?: boolean;
