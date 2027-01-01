@@ -48,6 +48,7 @@ interface BubbleRow {
   sort_order: number;
   audio_timestamps?: TimestampRow | TimestampRow[] | null;
   characters?: CharacterRow | CharacterRow[] | null;
+  voices?: VoiceRow | VoiceRow[] | null;
 }
 
 /**
@@ -57,6 +58,11 @@ interface BubbleRow {
  */
 interface CharacterRow {
   display_name: string | null;
+}
+
+/** The embedded `voices` row for a bubble's `voice_id`, many-to-one like `CharacterRow`. */
+interface VoiceRow {
+  loudness_gain_db: number | null;
 }
 
 /**
@@ -96,6 +102,7 @@ function rowToBubble(row: BubbleRow): Bubble {
   const character = Array.isArray(row.characters)
     ? row.characters[0]
     : row.characters;
+  const voice = Array.isArray(row.voices) ? row.voices[0] : row.voices;
   return {
     id: row.id,
     box_2d: row.box_2d ?? {},
@@ -113,6 +120,7 @@ function rowToBubble(row: BubbleRow): Bubble {
     groupId: row.group_id ?? null,
     sortOrder: row.sort_order,
     audioStoragePath: row.audio_storage_path ?? undefined,
+    voiceGainDb: voice?.loudness_gain_db ?? null,
   };
 }
 
@@ -136,7 +144,7 @@ export async function getPageData(
   const { data: bubbleRows, error: bubbleError } = await supabase
     .from("bubbles")
     .select(
-      "id, ocr_text, text_with_cues, type, speaker, emotion, ai_reasoning, ignored, box_2d, style, text_geometry, fill_color, group_id, audio_storage_path, page_number, sort_order, audio_timestamps(alignment, normalized_alignment), characters(display_name)",
+      "id, ocr_text, text_with_cues, type, speaker, emotion, ai_reasoning, ignored, box_2d, style, text_geometry, fill_color, group_id, audio_storage_path, page_number, sort_order, audio_timestamps(alignment, normalized_alignment), characters(display_name), voices(loudness_gain_db)",
     )
     .eq("book_id", bookId)
     .eq("issue_id", issueId)

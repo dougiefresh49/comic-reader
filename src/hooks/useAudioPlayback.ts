@@ -88,6 +88,14 @@ function seekWhenReady(audio: HTMLAudioElement, seconds: number) {
   );
 }
 
+/**
+ * The clip's level: the reader's volume (0..1) times the one gain its voice
+ * plays at, so every character is about as loud as the next (#998).
+ */
+function clipLevel(volume: number, voiceGainDb: number): number {
+  return Math.max(0, Math.min(1, volume)) * 10 ** (voiceGainDb / 20);
+}
+
 /** A bubble has audio exactly when its storage path is set. */
 export function hasAudio(
   bubble: Bubble,
@@ -111,6 +119,8 @@ export function useAudioPlayback({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   // The bubble whose clip audioRef holds, so seekCurrent can reuse it.
   const audioBubbleIdRef = useRef<string | null>(null);
+  // That clip's voice gain in dB, so a live volume change keeps it (#998).
+  const voiceGainDbRef = useRef(0);
   // Whether the current clip may advance the reader when it fails. stopAll
   // (a page turn, unmount, Reset View) clears it, because pausing an element
   // does not cancel its fetch and the element stays in audioRef, so a late
@@ -178,7 +188,8 @@ export function useAudioPlayback({
       const audio = new Audio();
       audio.crossOrigin = "anonymous";
       audio.src = audioUrl(bookId, issueId, bubble.audioStoragePath);
-      const level = Math.max(0, Math.min(1, volume));
+      voiceGainDbRef.current = bubble.voiceGainDb ?? 0;
+      const level = clipLevel(volume, voiceGainDbRef.current);
       ensureConnected(audio, level);
       applyLevel(audio, level);
       audio.playbackRate = playbackRate;
@@ -257,7 +268,7 @@ export function useAudioPlayback({
   // Live-update an in-flight audio element when volume/rate change mid-playback.
   useEffect(() => {
     if (audioRef.current) {
-      applyLevel(audioRef.current, Math.max(0, Math.min(1, volume)));
+      applyLevel(audioRef.current, clipLevel(volume, voiceGainDbRef.current));
       audioRef.current.playbackRate = playbackRate;
     }
   }, [volume, playbackRate]);
