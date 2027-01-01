@@ -20,7 +20,7 @@ import {
 } from "~/lib/tv-page-image";
 import { useSettings } from "~/hooks/useSettings";
 import { hasAudio, useAudioPlayback } from "~/hooks/useAudioPlayback";
-import { useAutoPlay } from "~/hooks/useAutoPlay";
+import { BUBBLE_GAP_MS, useAutoPlay } from "~/hooks/useAutoPlay";
 import { usePinchZoom } from "~/hooks/usePinchZoom";
 import { usePageNavigation } from "~/hooks/usePageNavigation";
 import { usePanelNavigation } from "~/hooks/usePanelNavigation";
@@ -574,7 +574,7 @@ export default function ZenComicReader({
             panelTimerRef.current = setTimeout(() => {
               const play = playBubbleRef.current;
               if (nextBubble && play) play(nextBubble);
-            }, 400);
+            }, BUBBLE_GAP_MS);
           }
           return;
         }
@@ -757,6 +757,7 @@ export default function ZenComicReader({
     pending: autoPlayPending,
   } = useAutoPlay(
     voicedBubbles,
+    panels,
     autoPlayEnabled,
     playBubble,
     autoAdvancePageCb,
